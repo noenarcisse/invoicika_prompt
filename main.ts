@@ -1,0 +1,83 @@
+import { chromium } from "playwright";
+import { expect } from "playwright/test";
+import { parseArgs } from "node:util";
+
+import { isRole } from "@/models/Role";
+
+// simple test d'attachement sur un chromium avec PW
+// j'intercepte devin pour le prompt par une fenetre visuelle ici pour le fun
+
+// faut lancer .\Devin.exe --remote-debugging-port=9222 pour ouvrir le port a intercept
+
+(async () => {
+    const { values, positionals } = parseArgs({
+        args: process.argv.slice(2),
+        options: {
+            role: { type: "string", short: "r", default: "qa" },
+            jira: { type: "string", short: "j" },
+            testcase: { type: "string", short: "t" },
+        },
+        allowPositionals: true,
+    });
+
+    console.log(values);
+
+    if (!isRole(values.role)) throw new Error("ERRUR : Role non reconnu.");
+
+    const role = values.role;
+    const jira = values.jira ?? null;
+    const tc = values.testcase ?? null;
+
+    let prompt = "";
+
+    if (role === "dev") {
+        prompt +=
+            "you work on a branch named dev/IN-XX-feature-name in your worktree. This branch is based on the branch 'develop'\n";
+        if (tc) {
+            prompt +=
+                `read the test case TC_${tc.toUpperCase()} in SquashTM \n`;
+        }
+
+        if (jira) {
+            prompt +=
+                `read the item on JIRA IN-${jira}\n you need to work on a fix for as a developer. you only work on a dedicated branch for this fix\n you commit with proper Conventional commit and you push on your branch.`;
+        }
+    } else {
+        prompt += "You work on your branch test-qa-devin in your worktree\n";
+        if (tc) {
+            prompt += `Read the test case ${tc.toUpperCase()} in SquashTM\n`;
+        }
+        if (jira) {
+            prompt +=
+                `Read the item on JIRA {j}\n When working on the implementation of tests, you mark your work with a //devin comment right before the function you've written. If you should create a full file, you mark it with a '//devin' comment at the top.`;
+        }
+    }
+
+    const browser = await chromium.connectOverCDP("http://127.0.0.1:9222");
+    const page = browser.contexts()[0].pages()[0];
+
+    // await page.pause();
+
+    const agentTab = page.getByRole("button", {
+        name: "Close Devin panel",
+    });
+
+    try {
+        await expect(agentTab).toBeVisible({ timeout: 100 });
+    } catch {
+        await page.getByRole("button", { name: "Toggle Agent Sidebar" })
+            .click();
+    }
+
+    await page.getByRole("button", { name: "New Tab" }).first().click();
+
+    const promptBox = page.getByRole("textbox", { name: "Prompt" });
+
+    await promptBox.fill(
+        prompt,
+    );
+    // j'vais pas activer ca pour l'instant, j'ai la flemme mais faut que je puisse preciser des details eventuels avant d'envoyer
+    // await promptBox.press("Enter");
+
+    await browser.close();
+})();
