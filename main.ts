@@ -6,12 +6,12 @@ import "dotenv/config";
 
 import { isRole } from "@/models/Role";
 
-// simple test d'attachement sur un chromium avec PW
-// j'intercepte devin pour le prompt par une fenetre visuelle ici pour le fun
-
 // faut lancer .\Devin.exe --remote-debugging-port=9222 pour ouvrir le port a intercept
 
+//todo : passer le port en var externe dans le .env
+
 async function connect(): Promise<Browser> {
+    //bug le retry se relance en boucle si y'a une instance deja ouvert sans l'acces au port
     const DEVIN_PATH = process.env.DEVIN_PATH;
     if (!DEVIN_PATH) throw new Error("Devin path is not set");
 
@@ -26,6 +26,7 @@ async function connect(): Promise<Browser> {
             const ls = spawn(
                 DEVIN_PATH,
                 ["--remote-debugging-port=9222"],
+                { detached: true },
             );
 
             await new Promise((r) => setTimeout(r, 1_000));
