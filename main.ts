@@ -1,6 +1,8 @@
-import { chromium } from "playwright";
+import { Browser, chromium } from "playwright";
 import { expect } from "playwright/test";
 import { parseArgs } from "node:util";
+import { spawn } from "node:child_process";
+import "dotenv/config";
 
 import { isRole } from "@/models/Role";
 
@@ -8,6 +10,30 @@ import { isRole } from "@/models/Role";
 // j'intercepte devin pour le prompt par une fenetre visuelle ici pour le fun
 
 // faut lancer .\Devin.exe --remote-debugging-port=9222 pour ouvrir le port a intercept
+
+async function connect(): Promise<Browser> {
+    const DEVIN_PATH = process.env.DEVIN_PATH;
+    if (!DEVIN_PATH) throw new Error("Devin path is not set");
+
+    let retries = 5;
+
+    while (retries > 0) {
+        try {
+            return await chromium.connectOverCDP(
+                "http://127.0.0.1:9222",
+            );
+        } catch (error) {
+            const ls = spawn(
+                DEVIN_PATH,
+                ["--remote-debugging-port=9222"],
+            );
+
+            await new Promise((r) => setTimeout(r, 1_000));
+            retries--;
+        }
+    }
+    throw new Error("Couldn't start and connect to devin");
+}
 
 (async () => {
     const { values, positionals } = parseArgs({
@@ -53,7 +79,7 @@ import { isRole } from "@/models/Role";
         }
     }
 
-    const browser = await chromium.connectOverCDP("http://127.0.0.1:9222");
+    const browser = await connect();
     const page = browser.contexts()[0].pages()[0];
 
     // await page.pause();
@@ -61,9 +87,8 @@ import { isRole } from "@/models/Role";
     const agentTab = page.getByRole("button", {
         name: "Close Devin panel",
     });
-
     try {
-        await expect(agentTab).toBeVisible({ timeout: 100 });
+        await expect(agentTab).toBeVisible({ timeout: 5_000 });
     } catch {
         await page.getByRole("button", { name: "Toggle Agent Sidebar" })
             .click();
