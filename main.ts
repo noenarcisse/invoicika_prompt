@@ -23,7 +23,7 @@ async function connect(): Promise<Browser> {
                 "http://127.0.0.1:9222",
             );
         } catch (error) {
-            const ls = spawn(
+            spawn(
                 DEVIN_PATH,
                 ["--remote-debugging-port=9222"],
                 { detached: true },
