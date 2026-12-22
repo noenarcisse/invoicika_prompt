@@ -21,6 +21,7 @@ async function connect(): Promise<Browser> {
         try {
             return await chromium.connectOverCDP(
                 "http://127.0.0.1:9222",
+                { timeout: 3_000 },
             );
         } catch (error) {
             spawn(
@@ -44,10 +45,11 @@ async function connect(): Promise<Browser> {
             jira: { type: "string", short: "j" },
             testcase: { type: "string", short: "t" },
         },
-        allowPositionals: true,
+        // allowPositionals: true,
     });
 
     console.log(values);
+    // console.log(positionals);
 
     if (!isRole(values.role)) throw new Error("ERRUR : Role non reconnu.");
 
@@ -58,26 +60,30 @@ async function connect(): Promise<Browser> {
     let prompt = "";
 
     if (role === "dev") {
-        prompt +=
-            "you work on a branch named dev/IN-XX-feature-name in your worktree. This branch is based on the branch 'develop'\n";
+        prompt += "You work with the role DEV\n";
         if (tc) {
+            prompt += `read the test case ${tc.toUpperCase()} in SquashTM \n`;
             prompt +=
-                `read the test case TC_${tc.toUpperCase()} in SquashTM \n`;
+                `you work on a branch named dev/${tc.toUpperCase()}-feature-name in your worktree. This branch is based on the branch 'develop'\n`;
         }
 
         if (jira) {
             prompt +=
-                `read the item on JIRA IN-${jira}\n you need to work on a fix for as a developer. you only work on a dedicated branch for this fix\n you commit with proper Conventional commit and you push on your branch.`;
+                `read the item on JIRA IN-${jira}\n you need to work on a fix for it as a developer. you only work on a dedicated branch for this fix\n you commit with proper Conventional commit and you push on your branch.`;
+            prompt +=
+                `you work on a branch named dev/IN-${jira}-feature-name in your worktree. This branch is based on the branch 'develop'\n`;
         }
     } else {
+        prompt += "You work with the role QA Tester\n";
         prompt += "You work on your branch test-qa-devin in your worktree\n";
         if (tc) {
             prompt += `Read the test case ${tc.toUpperCase()} in SquashTM\n`;
         }
         if (jira) {
-            prompt +=
-                `Read the item on JIRA {j}\n When working on the implementation of tests, you mark your work with a //devin comment right before the function you've written. If you should create a full file, you mark it with a '//devin' comment at the top.`;
+            prompt += `Read the item on JIRA ${jira}\n`;
         }
+        prompt +=
+            "When working on the implementation of tests, you mark your work with a //devin comment right before the function you've written. If you should create a full file, you mark it with a '//devin' comment at the top.`";
     }
 
     const browser = await connect();
